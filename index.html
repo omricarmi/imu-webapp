@@ -63,7 +63,7 @@
           <div class="k">DeviceOrientation supported</div><div class="v" id="v-do">…</div>
           <div class="k">Permission state</div><div class="v" id="v-perm">unknown</div>
         </div>
-        <div class="foot">Tip: On iOS Safari this must come from a user gesture and over HTTPS. If the prompt is blocked or you see nothing, check Safari → Settings → <em>Motion & Orientation Access</em> and ensure it’s allowed for this site.</div>
+        <div class="foot">Tip: On iOS Safari this must come from a user gesture and over HTTPS.</div>
       </section>
 
       <section class="card">
@@ -116,15 +116,15 @@
         </div>
         <div class="hint">Cube orientation follows <span class="mono">beta → rotateX</span>, <span class="mono">gamma → rotateY</span>, <span class="mono">alpha → rotateZ</span>.</div>
       </section>
-    <\/div>
+    </div>
 
     <section class="card" style="margin-top:16px">
       <h2>Troubleshoot iOS permission</h2>
       <ol class="hint">
         <li>Use HTTPS or <span class="mono">localhost</span>.</li>
         <li>Tap <strong>Request Permission</strong> and then <strong>Start</strong> in the same page.</li>
-        <li>In iOS Settings → Safari → <em>Motion &amp; Orientation Access</em>, turn it ON.</li>
-        <li>If this runs inside an iframe, the parent must allow sensors:<br><span class="mono">&lt;iframe allow="accelerometer; gyroscope; magnetometer" ...&gt;</span> and server should send <span class="mono">Permissions-Policy</span> for sensors.</li>
+        <li>On iOS 17+: <strong>Settings → Privacy &amp; Security → Motion &amp; Fitness</strong> → enable Motion &amp; Fitness (and Fitness Tracking). Older iOS: <strong>Settings → Safari → Motion &amp; Orientation Access</strong>.</li>
+        <li>If inside an iframe, the parent must allow sensors:<br><span class="mono">&lt;iframe allow="accelerometer; gyroscope; magnetometer" ...&gt;</span> and your server may need a permissive <span class="mono">Permissions-Policy</span> header.</li>
         <li>Content blockers/Private mode can block sensors.</li>
       </ol>
     </section>
@@ -161,6 +161,7 @@
     // ------- permission flow (iOS Safari requires user gesture) -------
     async function requestPermissions() {
       if (!SECURE) { alert('This demo needs HTTPS (or localhost).'); return; }
+
       let states = [];
       let motion = 'unavailable', orient = 'unavailable';
       try {
@@ -176,19 +177,8 @@
         if (motion === 'granted' || orient === 'granted') {
           start();
         } else if (motion === 'denied' || orient === 'denied') {
-          alert('iOS blocked motion/orientation. Go to iOS Settings → Safari → "Motion & Orientation Access" and enable it for this site.');
+          alert('Motion/orientation denied. Check iOS Settings as noted in the Troubleshoot section.');
         }
-      } catch (e) {
-        set('v-perm', 'error');
-        console.error(e);
-        alert('Permission error: ' + e);
-      }
-    }
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const s = await DeviceOrientationEvent.requestPermission();
-          states.push('orientation:' + s);
-        }
-        set('v-perm', states.join(', '));
       } catch (e) {
         set('v-perm', 'error');
         console.error(e);
@@ -240,10 +230,6 @@
       window.addEventListener('deviceorientation', onOrientation, { passive: true });
       running = true;
       btnStart.disabled = true; btnStop.disabled = false;
-    });
-      window.addEventListener('deviceorientation', onOrientation, { passive: true });
-      running = true;
-      btnStart.disabled = true; btnStop.disabled = false;
     }
 
     function stop() {
@@ -273,10 +259,6 @@
       btnPerm.disabled = true;
       btnPerm.title = 'Permission prompt is only needed on iOS Safari';
     }
-
-    // Optionally auto-start on platforms that do not require permission
-    if (!btnPerm.disabled) {
-      // iOS – wait for user gesture
-    } else {
-      // Non-iOS – allow user to press Start manually
-    }
+  </script>
+</body>
+</html>
