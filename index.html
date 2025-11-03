@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IMU Web Demo – DeviceMotion & DeviceOrientation</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#111827; --muted:#94a3b8; --fg:#e5e7eb; --accent:#38bdf8; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin:0; font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(1000px 500px at 0% 0%, #0b1220, var(--bg)); color: var(--fg); }
+    header { padding: 20px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    h1 { font-size: 18px; margin:0; font-weight:700; letter-spacing: .2px; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px 28px; }
+    .grid { display:grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 16px; backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,.25) inset, 0 12px 40px rgba(0,0,0,.25); }
+    .card h2 { margin:0 0 8px; font-size:14px; font-weight:700; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+    .kv { display:grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
+    .kv .k { color: var(--muted); }
+    .kv .v { font-weight: 600; }
+    .actions { display:flex; gap: 10px; flex-wrap: wrap; }
+    button, label.btn { appearance:none; border:none; cursor:pointer; padding: 10px 14px; border-radius: 999px; color: #081018; font-weight: 700; background: linear-gradient(180deg, #7dd3fc, #38bdf8); box-shadow: 0 8px 20px rgba(56, 189, 248, .35), inset 0 0 0 1px rgba(255,255,255,.35); }
+    button.secondary, label.btn.secondary { background: linear-gradient(180deg, #cbd5e1, #94a3b8); box-shadow: 0 8px 20px rgba(148, 163, 184, .25); }
+    button.ghost { background: transparent; color: var(--fg); border: 1px solid rgba(255,255,255,.2); box-shadow: none; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .row { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+
+    /* 3D cube preview */
+    .stage { perspective: 900px; height: 280px; display:flex; align-items:center; justify-content:center; }
+    .cube { position: relative; width: 140px; height: 140px; transform-style: preserve-3d; transition: transform .06s linear; }
+    .face { position: absolute; width: 140px; height: 140px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); display:flex; align-items:center; justify-content:center; font-weight:800; color:#0b1020; }
+    .f1 { background:#60a5fa; transform: translateZ(70px); }
+    .f2 { background:#34d399; transform: rotateY(90deg) translateZ(70px); }
+    .f3 { background:#fbbf24; transform: rotateY(180deg) translateZ(70px); }
+    .f4 { background:#f472b6; transform: rotateY(-90deg) translateZ(70px); }
+    .f5 { background:#22d3ee; transform: rotateX(90deg) translateZ(70px); }
+    .f6 { background:#a78bfa; transform: rotateX(-90deg) translateZ(70px); }
+
+    .foot { margin-top: 10px; font-size: 13px; color: var(--muted); }
+    .ok { color: #86efac; }
+    .bad { color: #fca5a5; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>IMU Web Demo · DeviceMotion & DeviceOrientation</h1>
+      <div class="actions">
+        <button id="btn-perm" class="secondary" title="iOS requires a user gesture">Request Permission</button>
+        <button id="btn-start">Start</button>
+        <button id="btn-stop" class="ghost" disabled>Stop</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Status</h2>
+        <div class="kv">
+          <div class="k">Secure Context (HTTPS)</div><div class="v" id="v-secure">…</div>
+          <div class="k">DeviceMotion supported</div><div class="v" id="v-dm">…</div>
+          <div class="k">DeviceOrientation supported</div><div class="v" id="v-do">…</div>
+          <div class="k">Permission state</div><div class="v" id="v-perm">unknown</div>
+        </div>
+        <div class="foot">Tip: On iOS Safari this must come from a user gesture and over HTTPS. If the prompt is blocked or you see nothing, check Safari → Settings → <em>Motion & Orientation Access</em> and ensure it’s allowed for this site.</div>
+      </section>
+
+      <section class="card">
+        <h2>Acceleration (m/s²)</h2>
+        <div class="kv">
+          <div class="k">ax (x)</div><div class="v" id="ax">0.000</div>
+          <div class="k">ay (y)</div><div class="v" id="ay">0.000</div>
+          <div class="k">az (z)</div><div class="v" id="az">0.000</div>
+          <div class="k">ax<small> (incl g)</small></div><div class="v" id="axg">0.000</div>
+          <div class="k">ay<small> (incl g)</small></div><div class="v" id="ayg">0.000</div>
+          <div class="k">az<small> (incl g)</small></div><div class="v" id="azg">0.000</div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="btn secondary" title="Zero the current acceleration as baseline"><input id="chk-zero" type="checkbox" style="display:none">Zero baseline</label>
+          <label class="btn secondary" title="Apply a tiny low-pass filter"><input id="chk-smooth" type="checkbox" style="display:none">Smooth</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Rotation rate (°/s)</h2>
+        <div class="kv">
+          <div class="k">alpha (z)</div><div class="v" id="rrA">0.000</div>
+          <div class="k">beta (x)</div><div class="v" id="rrB">0.000</div>
+          <div class="k">gamma (y)</div><div class="v" id="rrG">0.000</div>
+          <div class="k">interval (ms)</div><div class="v" id="ival">–</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Orientation (°)</h2>
+        <div class="kv">
+          <div class="k">alpha (z / yaw)</div><div class="v" id="oA">0.0</div>
+          <div class="k">beta (x / pitch)</div><div class="v" id="oB">0.0</div>
+          <div class="k">gamma (y / roll)</div><div class="v" id="oG">0.0</div>
+          <div class="k">absolute</div><div class="v" id="oAbs">–</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>3D Preview</h2>
+        <div class="stage">
+          <div id="cube" class="cube">
+            <div class="face f1">1</div>
+            <div class="face f2">2</div>
+            <div class="face f3">3</div>
+            <div class="face f4">4</div>
+            <div class="face f5">5</div>
+            <div class="face f6">6</div>
+          </div>
+        </div>
+        <div class="hint">Cube orientation follows <span class="mono">beta → rotateX</span>, <span class="mono">gamma → rotateY</span>, <span class="mono">alpha → rotateZ</span>.</div>
+      </section>
+    <\/div>
+
+    <section class="card" style="margin-top:16px">
+      <h2>Troubleshoot iOS permission</h2>
+      <ol class="hint">
+        <li>Use HTTPS or <span class="mono">localhost</span>.</li>
+        <li>Tap <strong>Request Permission</strong> and then <strong>Start</strong> in the same page.</li>
+        <li>In iOS Settings → Safari → <em>Motion &amp; Orientation Access</em>, turn it ON.</li>
+        <li>If this runs inside an iframe, the parent must allow sensors:<br><span class="mono">&lt;iframe allow="accelerometer; gyroscope; magnetometer" ...&gt;</span> and server should send <span class="mono">Permissions-Policy</span> for sensors.</li>
+        <li>Content blockers/Private mode can block sensors.</li>
+      </ol>
+    </section>
+
+    <p class="foot">Notes: Works best on mobile devices with motion sensors. Requires HTTPS (or localhost). Values are device- and browser-dependent.</p>
+  </div>
+
+  <script>
+    // ------- helpers -------
+    const sel = (id) => document.getElementById(id);
+    const fmt = (n, d=3) => (Number.isFinite(n) ? n.toFixed(d) : '–');
+    const set = (id, v, ok) => { const el = sel(id); el.textContent = v; if (ok !== undefined) el.className = ok ? 'ok' : 'bad'; };
+
+    // ------- status -------
+    const SECURE = window.isSecureContext;
+    set('v-secure', SECURE ? 'yes' : 'no', SECURE);
+    const hasDM = 'DeviceMotionEvent' in window;
+    const hasDO = 'DeviceOrientationEvent' in window;
+    set('v-dm', hasDM ? 'yes' : 'no', hasDM);
+    set('v-do', hasDO ? 'yes' : 'no', hasDO);
+
+    // ------- UI -------
+    const btnPerm = sel('btn-perm');
+    const btnStart = sel('btn-start');
+    const btnStop  = sel('btn-stop');
+    const chkZero  = sel('chk-zero');
+    const chkSmooth= sel('chk-smooth');
+
+    let running = false;
+    let zero = {ax:0, ay:0, az:0};
+    let smooth = {ax:0, ay:0, az:0};
+    const SMOOTH_A = 0.08; // low-pass factor
+
+    // ------- permission flow (iOS Safari requires user gesture) -------
+    async function requestPermissions() {
+      if (!SECURE) { alert('This demo needs HTTPS (or localhost).'); return; }
+      let states = [];
+      let motion = 'unavailable', orient = 'unavailable';
+      try {
+        const dmReq = (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function');
+        const doReq = (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function');
+
+        if (dmReq) { motion = await DeviceMotionEvent.requestPermission(); states.push('motion:' + motion); }
+        if (doReq) { orient = await DeviceOrientationEvent.requestPermission(); states.push('orientation:' + orient); }
+
+        set('v-perm', states.join(', ') || 'not required');
+
+        // If either permission is granted, immediately start listeners in the same gesture
+        if (motion === 'granted' || orient === 'granted') {
+          start();
+        } else if (motion === 'denied' || orient === 'denied') {
+          alert('iOS blocked motion/orientation. Go to iOS Settings → Safari → "Motion & Orientation Access" and enable it for this site.');
+        }
+      } catch (e) {
+        set('v-perm', 'error');
+        console.error(e);
+        alert('Permission error: ' + e);
+      }
+    }
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const s = await DeviceOrientationEvent.requestPermission();
+          states.push('orientation:' + s);
+        }
+        set('v-perm', states.join(', '));
+      } catch (e) {
+        set('v-perm', 'error');
+        console.error(e);
+        alert('Permission error: ' + e);
+      }
+    }
+
+    btnPerm.addEventListener('click', requestPermissions);
+
+    // ------- listeners -------
+    function onMotion(e) {
+      const a = e.acceleration || {};         // m/s^2, gravity removed if available
+      const ag = e.accelerationIncludingGravity || {}; // includes g
+      const rr = e.rotationRate || {};        // deg/s
+
+      let ax = a.x ?? 0, ay = a.y ?? 0, az = a.z ?? 0;
+      if (chkZero.checked) { ax -= zero.ax; ay -= zero.ay; az -= zero.az; }
+      if (chkSmooth.checked) {
+        smooth.ax = smooth.ax + SMOOTH_A * (ax - smooth.ax);
+        smooth.ay = smooth.ay + SMOOTH_A * (ay - smooth.ay);
+        smooth.az = smooth.az + SMOOTH_A * (az - smooth.az);
+        ax = smooth.ax; ay = smooth.ay; az = smooth.az;
+      }
+
+      set('ax', fmt(ax)); set('ay', fmt(ay)); set('az', fmt(az));
+      set('axg', fmt(ag.x)); set('ayg', fmt(ag.y)); set('azg', fmt(ag.z));
+
+      set('rrA', fmt(rr.alpha)); set('rrB', fmt(rr.beta)); set('rrG', fmt(rr.gamma));
+      set('ival', e.interval || '–');
+    }
+
+    function onOrientation(e) {
+      // alpha: 0..360 (z), beta: -180..180 (x), gamma: -90..90 (y)
+      set('oA', fmt(e.alpha, 1));
+      set('oB', fmt(e.beta, 1));
+      set('oG', fmt(e.gamma, 1));
+      set('oAbs', e.absolute ? 'true' : 'false');
+
+      // Drive the cube
+      const a = e.alpha || 0, b = e.beta || 0, g = e.gamma || 0;
+      sel('cube').style.transform = `rotateX(${b}deg) rotateY(${g}deg) rotateZ(${a}deg)`;
+    }
+
+    function start() {
+      if (running) return;
+      if (!SECURE) { alert('This demo needs HTTPS (or localhost).'); return; }
+      // Add listeners synchronously after permission so iOS treats it as user-gesture chain
+      window.addEventListener('devicemotion', onMotion, { passive: true });
+      window.addEventListener('deviceorientation', onOrientation, { passive: true });
+      running = true;
+      btnStart.disabled = true; btnStop.disabled = false;
+    });
+      window.addEventListener('deviceorientation', onOrientation, { passive: true });
+      running = true;
+      btnStart.disabled = true; btnStop.disabled = false;
+    }
+
+    function stop() {
+      if (!running) return;
+      window.removeEventListener('devicemotion', onMotion);
+      window.removeEventListener('deviceorientation', onOrientation);
+      running = false;
+      btnStart.disabled = false; btnStop.disabled = true;
+    }
+
+    btnStart.addEventListener('click', start);
+    btnStop.addEventListener('click', stop);
+
+    // ------- zero baseline on toggle (captures current accel state) -------
+    chkZero.addEventListener('change', () => {
+      if (chkZero.checked) {
+        zero = { ax: Number(sel('ax').textContent) || 0,
+                 ay: Number(sel('ay').textContent) || 0,
+                 az: Number(sel('az').textContent) || 0 };
+      } else {
+        zero = {ax:0, ay:0, az:0};
+      }
+    });
+
+    // Auto-disable permission button on non-iOS (no explicit prompt API)
+    if (!(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function')) {
+      btnPerm.disabled = true;
+      btnPerm.title = 'Permission prompt is only needed on iOS Safari';
+    }
+
+    // Optionally auto-start on platforms that do not require permission
+    if (!btnPerm.disabled) {
+      // iOS – wait for user gesture
+    } else {
+      // Non-iOS – allow user to press Start manually
+    }
